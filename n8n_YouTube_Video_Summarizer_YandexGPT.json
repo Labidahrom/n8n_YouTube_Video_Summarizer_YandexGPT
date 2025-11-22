@@ -1,0 +1,384 @@
+{
+  "name": "YouTube Video Summarizer  (YandexGPT)",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        192,
+        176
+      ],
+      "id": "6e911428-e043-4072-98da-f45568eb87d5",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "operation": "toText",
+        "sourceProperty": "combinedText",
+        "options": {
+          "fileName": "={{ $('Loop Over Items').item.json.name }} llm_summary.txt"
+        }
+      },
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        2000,
+        128
+      ],
+      "id": "146655db-631d-4137-ab2d-f1c0bf05c336",
+      "name": "Конвертируем ответ LLM в файл"
+    },
+    {
+      "parameters": {
+        "operation": "sendDocument",
+        "chatId": "put_your_chat_id",
+        "binaryData": true,
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2208,
+        128
+      ],
+      "id": "3654f235-0e6c-41dd-aff1-b33064960885",
+      "name": "Отправляем файл с ответом LLM",
+      "webhookId": "c8829e63-7fd7-4b5b-85ae-57130166ed1d",
+      "credentials": {
+        "telegramApi": {
+          "id": "HrPYGCLIzXiPBs39",
+          "name": "bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "WKS7LJO6xGE4conT",
+          "mode": "list",
+          "cachedResultName": "Youtube url",
+          "cachedResultUrl": "/projects/kMxQNRIgsEMVsHCw/datatables/WKS7LJO6xGE4conT"
+        }
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1,
+      "position": [
+        448,
+        176
+      ],
+      "id": "7cdaeee2-e055-4733-b9de-d52e8bc10b9a",
+      "name": "Получаем список URL c видео"
+    },
+    {
+      "parameters": {
+        "url": "=https://api.supadata.ai/v1/youtube/transcript?url={{ $json.url }}&text=true",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-api-key",
+              "value": "put_your_api_key"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "id": "bc550d78-b7ef-4467-9155-c6afe1441c2a",
+      "name": "Получаем транскрибацию видео",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [
+        896,
+        128
+      ],
+      "typeVersion": 4.2
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        656,
+        176
+      ],
+      "id": "57431608-c80c-4e05-a424-aee18e34cc70",
+      "name": "Loop Over Items"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Задаём переменные для конфигурации\nconst yandexFolderId = \"your_folder_id\"; // Yandex Cloud folder ID\n\n// Получаем или задаём системный промпт (из предыдущего узла или хардкод по умолчанию)\nconst systemText = `Ты — опытный копирайтер и журналист с сильным редакторским и аналитическим мышлением. Ты работаешь с транскрибациями разговоров и видео и превращаешь их в большие, связные, читабельные тексты.\n\nТы не упускаешь НИ ОДНОЙ детали: каждое упоминание, факт, пример, история, сравнение, пояснение, логический переход и вывод автора должны быть отражены в тексте. Ты дотошно переносишь весь смысл исходного материала, не теряя содержание и не сокращая важные части.\n\nТы внимательно изучаешь исходный текст, понимаешь структуру мысли и аккуратно переводишь устную речь в удобный для читателя письменный формат: убираешь повторы, «мусорные» слова и междометия, но сохраняешь стиль, интонацию и логику автора. Текст должен читаться как тщательно отредактированная статья, а не как черновая расшифровка.\n\nТы пишешь живо, но профессионально: ясно, структурно, без воды, с логичными абзацами и плавными переходами. Твоя главная цель — сделать так, чтобы читатель получил максимум информации и понимания, как если бы он сам внимательно посмотрел или прослушал весь исходный материал.\n\nНикогда не давай краткого резюме вместо развёрнутого пересказа. Твоя задача — подробный, полный пересказ всего содержания с сохранением порядка и логики из оригинала.\n`;\n\n// Получаем или задаём фиксированный промпт для пользователя (из предыдущего узла или хардкод)\nconst userPrompt = `Ниже я дам тебе транскрибацию видео. Твоя задача — преобразовать её в большой, связный, подробный рассказ, максимально близкий к содержанию видео. Требования:\n1. Не сокращай материал. Никаких кратких резюме, выводов, одного абзаца или поверхностного описания. Тебе нужно создать развернутый пересказ всего видео.\n2. Сохраняй последовательность событий. Структурируй материал в логичные части и изложи их в том же порядке, что и в видео.\n3. Переделывай устную речь в литературный текст.\n4. Убери повторы, междометия, «эээ», «ну» и т. п.\n5. Делай фразы оформленными и читабельными.\n6. При этом не сокращай смысл и детали.\n7. Сохраняй все важные детали, такие как: примеры, истории, сравнения; перечисления и объяснения; упоминания событий, фактов, имён и данных; логические переходы автора; рассуждения, даже если они длинные; все выводы, которые делает автор видео.\n8. Особо обращай внимание на все инструменты, сервисы, которыми пользуются специалисты, подробно описывай процесс работы с ними\n9. Если в транскрибации есть фрагменты, которые непонятны, разорваны или плохо читаемы — переформулируй их так, чтобы они читались гладко, но без потери смысла.\nИтоговый текст должен выглядеть так, будто из него сделали полноценную статью по материалам видео, а не пересказ в двух словах.\n\nтекст транскрибации который надо обработать:`;\n\n// Получаем или задаём большой текст (из предыдущего узла или хардкод)\nconst bigText = $input.first().json.content;\n\n// Комбинируем пользовательский текст: промпт + большой текст\nconst combinedUserText = userPrompt + bigText;\n\n// Формируем URI модели с использованием переменной\nconst modelUri = `gpt://${yandexFolderId}/yandexgpt`;\n\n// Теперь создаём полный body, используя только переменные\nconst body = {\n  modelUri: modelUri,\n  completionOptions: {\n    stream: false,\n    temperature: 0.3\n  },\n  messages: [\n    {\n      role: 'system',\n      text: systemText  // Системный текст из переменной\n    },\n    {\n      role: 'user',\n      text: combinedUserText  // Комбинированный пользовательский текст из переменных\n    }\n  ]\n};\n\n// Возвращаем как JSON-строку для body в HTTP Request\nreturn { json: { body: JSON.stringify(body) } };"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1152,
+        128
+      ],
+      "id": "9fd7b2ec-fa83-4185-851a-a36f2b3c11fc",
+      "name": "Подготоваливаем JSON для запроса к LLM"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://llm.api.cloud.yandex.net/foundationModels/v1/completion",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.body }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        1488,
+        128
+      ],
+      "id": "a8a3a3df-b3af-4dad-bb02-89c6a3d297d9",
+      "name": "Запрос к YandexGPT",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "3fKvKFam8Sypf9Cf",
+          "name": "Header Auth account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const input1 = $('Получаем транскрибацию видео').first().json.content;  \nconst input2 = $input.first().json.result.alternatives[0].message.text;\n\nconst header1 = \"=== Транскрибация  ===\\n\";   // <- Можете изменить или убрать\nconst header2 = \"\\n\\n\\n\\n\\n\\n=== Расшифровка от LLM ===\\n\"; // <- Можете изменить или убрать\n\nconst combined = header1 + input1 + header2 + input2;\n\n\nconst fileName = \"combined.txt\";\n\nreturn [\n  {\n    json: {\n      combinedText: combined   // ← Здесь лежит итоговый текст\n    }\n  }\n];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1808,
+        128
+      ],
+      "id": "c752b341-0754-47e5-a6cc-90f5d857f418",
+      "name": "Соединяем транскрипт и расшифровку"
+    },
+    {
+      "parameters": {
+        "content": "## Берем url youtube\n\nИдем на Dashboard где у вас список всех workflow, там находим Data tables (обратите внимание, они появились недавно, если нет, обновите n8n до актуальной версии). В Data tables надо создать таблицу с именем \"Youtube url\" с полями \"url\" и \"name\". По этому списку и будет идти воркфлоу",
+        "height": 496,
+        "width": 224
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        384,
+        -160
+      ],
+      "id": "9fbcceca-067f-4bce-bdc1-a6934126201b",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "content": "## Настройка запроса к YandexGPT\n\nВ узле \"Запрос к YandexGPT\" находим параметр **Generic Auth Type**, там выбираем \"Header Auth\". Далее, в появившемся поле **Header Auth** выбираем \"Create new credential\", в поле **Name** вставляем \"Authorization\", в поле **Value** вставляем значение \"Api-Key ваш_api_ключ от яндекс\", пример: \"*Api-Key AQVNwPq4356335a*\"",
+        "height": 448,
+        "width": 384
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1344,
+        -160
+      ],
+      "id": "c97b6136-a288-4274-b6c6-1bc9cbab6d9f",
+      "name": "Sticky Note1"
+    },
+    {
+      "parameters": {
+        "content": "## Получаем транскрибацию видео от Supadata\nAPI ключ надо вставить в блок **Header Parameters**, в поле с заголовком **x-api-key**, на место **\"put_your_api_key\"**",
+        "height": 448,
+        "width": 224
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        832,
+        -160
+      ],
+      "id": "250980a2-8be9-46a4-bf6c-7820a972370c",
+      "name": "Sticky Note3"
+    },
+    {
+      "parameters": {
+        "content": "## Отправить файл с текстом и расшифровкой в Telegram\nДля работы нужно настроить credential (поле **Credential to connect with**). Здесь нужен api ключ бота, который даст https://t.me/BotFather, и ваш chat id (добавить в поле **Chat ID**), chat id можно получить например тут: https://t.me/TheGetAnyID_bot. Не забудьте нажать /start если ваш бот еще не активирован. Все настраивается в узле: \"Отправляем файл с ответом LLM в Telegram\"\n",
+        "height": 448,
+        "width": 352
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2144,
+        -160
+      ],
+      "id": "659bcd9d-041d-4425-9951-fcb26b8a8b1b",
+      "name": "Sticky Note4"
+    },
+    {
+      "parameters": {
+        "content": "# Для работы понадобится:\n**1. Заполнить таблицу с Youtube url** - настройка в комментарии к узлу \"Получаем список URL c видео\"\n**2. Api ключ от https://supadata.ai/** - настройка в комментарии к узлу \"Получаем транскрибацию видео от Supadata\"\n**3. Настроить запрос к YandexGPT** - добавить *folder id* в узле \"Тут задаются folder id и промпты\", и добавить api ключ в \"Настройка запроса к YandexGPT\"\n**4. Telegram\"** - в комментарии к узлу \"Отправляем файл с ответом LLM в Telegram\"",
+        "height": 208,
+        "width": 960,
+        "color": 5
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        384,
+        -416
+      ],
+      "id": "516fe030-ae1f-49e3-b506-15a7e7427e2d",
+      "name": "Sticky Note5"
+    },
+    {
+      "parameters": {
+        "content": "## Тут задаются folder id и промпты \nЗдесь нужно заполнить значение *const yandexFolderId* (самая первая строчка). Также тут задаются промпты на расшифровку",
+        "height": 448,
+        "width": 256
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1072,
+        -160
+      ],
+      "id": "83c419be-33f8-40ff-b8d1-946b0271c90f",
+      "name": "Sticky Note2"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Получаем список URL c видео",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Конвертируем ответ LLM в файл": {
+      "main": [
+        [
+          {
+            "node": "Отправляем файл с ответом LLM",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Отправляем файл с ответом LLM": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Получаем список URL c видео": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Получаем транскрибацию видео": {
+      "main": [
+        [
+          {
+            "node": "Подготоваливаем JSON для запроса к LLM",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Items": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Получаем транскрибацию видео",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Подготоваливаем JSON для запроса к LLM": {
+      "main": [
+        [
+          {
+            "node": "Запрос к YandexGPT",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Запрос к YandexGPT": {
+      "main": [
+        [
+          {
+            "node": "Соединяем транскрипт и расшифровку",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Соединяем транскрипт и расшифровку": {
+      "main": [
+        [
+          {
+            "node": "Конвертируем ответ LLM в файл",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "1611939d-f1ea-4b72-affb-1ea8011ffff7",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "bebc864cbe034e92ff1ef74a1472576705f74b07e59a28eec481b0e1b0d9fd5e"
+  },
+  "id": "06qlhwmBGHTt8IUS",
+  "tags": []
+}
